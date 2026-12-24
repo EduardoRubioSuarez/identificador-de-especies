@@ -83,6 +83,44 @@ const update = await rpc(admin, 'admin_update_group', {
 })
 check(!update?.error && Number((await group()).amount) === 60, 'ajustar lugares y descuento', update)
 
+// Administración
+for (const [name, args] of [
+  ['admin_accounts', { search: '' }],
+  ['admin_set_role', { account: student.userId, new_role: 'admin' }],
+  ['admin_grant', { account: student.userId, extension: 'cangrejos' }],
+  ['admin_publish', { extension: 'cangrejos', content: { keys: [], taxa: [] } }],
+  ['admin_log', {}],
+])
+  check((await rpc(teacher, name, args))?.error === 'sin_permiso', `un profesor no puede usar ${name}`)
+
+const account = async () => (await rpc(admin, 'admin_accounts', { search: 'alumno@prueba.com' }))[0]
+check((await account())?.email === 'alumno@prueba.com', 'buscar una cuenta')
+
+await rpc(admin, 'admin_set_role', { account: student.userId, new_role: 'profesor' })
+check((await role(student)) === 'profesor', 'cambiar un rol')
+await rpc(admin, 'admin_set_role', { account: student.userId, new_role: 'usuario' })
+check((await rpc(admin, 'admin_set_role', { account: admin.userId, new_role: 'usuario' }))?.error === 'cuenta_propia',
+  'el admin no puede quitarse su rol')
+
+await rpc(teacher, 'reset_members', { package: g.id })
+const previous = new Set((await account()).grants.map((x) => x.id))
+await rpc(admin, 'admin_grant', { account: student.userId, extension: 'cangrejos' })
+check(await canRead(student), 'una licencia dada a mano da acceso')
+for (const x of (await account()).grants.filter((x) => !previous.has(x.id)))
+  await rpc(admin, 'admin_revoke_grant', { grant_id: x.id })
+check((await canRead(student)) === previous.size > 0, 'al quitarla pierde el acceso')
+
+const content = async () =>
+  (await admin.from('content_versions').select('data').eq('extension_id', 'cangrejos')
+    .order('version', { ascending: false }).limit(1).single()).data.data
+const original = await content()
+const published = await rpc(admin, 'admin_publish', { extension: 'cangrejos', content: original })
+check(typeof published === 'number', 'publicar una versión (mismo contenido)', published)
+check(typeof (await rpc(admin, 'admin_restore', { extension: 'cangrejos', old_version: published - 1 })) === 'number',
+  'restaurar la versión anterior')
+check((await content()).keys.length === original.keys.length, 'el contenido sigue igual')
+check((await rpc(admin, 'admin_log')).some((l) => l.action === 'publicar'), 'queda en la bitácora')
+
 // Cuatro sesiones del mismo usuario: la primera debe cerrarse.
 const sessions = [student]
 for (let i = 0; i < 3; i++) sessions.push(await login('alumno@prueba.com'))
