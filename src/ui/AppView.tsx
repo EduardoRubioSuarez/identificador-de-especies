@@ -8,7 +8,7 @@ import { OptionMedia, TreeSvg } from './tree'
 import { buildLinks, linksSignature, nid, useLinkPaths } from './treeLinks'
 
 /** Foco y mapa: la decisión actual se ve grande a la izquierda; el árbol completo queda como mapa a la derecha. */
-export function AppView({ app, mode, onModeChange }: ThemeProps) {
+export function AppView({ app, mode, onModeChange, account }: ThemeProps) {
   const map = useRef<HTMLDivElement>(null)
   const question = useRef<HTMLHeadingElement>(null)
   const links = buildLinks(app)
@@ -26,6 +26,7 @@ export function AppView({ app, mode, onModeChange }: ThemeProps) {
       {app.home ? (
         <>
           <header className="fa-bar fa-bar-end">
+            {account}
             <ThemeSwitch mode={mode} onChange={onModeChange} />
           </header>
           <main className="fa-home">
@@ -44,6 +45,7 @@ export function AppView({ app, mode, onModeChange }: ThemeProps) {
           </button>
         </h1>
         <div className="fa-bar-actions">
+          {account}
           <ThemeSwitch mode={mode} onChange={onModeChange} />
           {app.started && (
             <button className="btn" onClick={app.restart}>

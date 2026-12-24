@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { createEngine } from './engine/engine'
 import type { Session } from './engine/types'
 
 export const engine = createEngine()
+
+/** Ruta del sistema de identificación; cualquier otra muestra la pantalla principal. */
+const KEY_PATH = '/identificar'
 
 /** Una decisión ya tomada, con las dos ramas que existían en ese paso. */
 export type Fork =
@@ -18,7 +22,9 @@ export type Fork =
 
 /** Estado de la aplicación, independiente del diseño. Lo comparten todos los temas. */
 export function useKeyApp() {
-  const [home, setHome] = useState(true)
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const home = pathname !== KEY_PATH
   const [started, setStarted] = useState(false)
   const [session, setSession] = useState<Session>(() => engine.start())
 
@@ -47,8 +53,8 @@ export function useKeyApp() {
   return {
     engine,
     home,
-    openKey: () => setHome(false),
-    goHome: () => setHome(true),
+    openKey: () => navigate(KEY_PATH),
+    goHome: () => navigate('/'),
     started,
     begin: () => setStarted(true),
     restart: () => {

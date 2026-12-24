@@ -25,3 +25,8 @@ dist-ssr
 
 # Documento original de la FAO: no se redistribuye (ver README)
 docs/38961.pdf
+
+# Variables de entorno locales
+.env
+.env.*
+!.env.example

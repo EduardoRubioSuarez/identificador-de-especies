@@ -103,6 +103,23 @@ describe('recorrido de la clave', () => {
   })
 })
 
+describe('rutas', () => {
+  it('el sistema tiene su propia dirección y el botón Atrás del navegador vuelve al inicio', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Identificar cangrejos' }))
+    expect(window.location.pathname).toBe('/identificar')
+    window.history.back()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Identificar cangrejos' })).toBeTruthy())
+  })
+
+  it('abrir /identificar lleva directo al sistema', () => {
+    window.history.pushState({}, '', '/identificar')
+    render(<App />)
+    expect(screen.getByText('Identifica tu cangrejo')).toBeTruthy()
+  })
+})
+
 describe('tema claro y oscuro', () => {
   it('el interruptor cambia entre claro y oscuro y recuerda la elección', async () => {
     const user = userEvent.setup()

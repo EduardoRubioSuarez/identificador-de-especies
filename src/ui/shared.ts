@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Engine } from '../engine/engine'
 import type { Taxon } from '../engine/types'
 import type { KeyApp } from '../useKeyApp'
 
 export type Mode = 'light' | 'dark'
-export type ThemeProps = { app: KeyApp; mode: Mode; onModeChange: (mode: Mode) => void }
+export type ThemeProps = { app: KeyApp; mode: Mode; onModeChange: (mode: Mode) => void; account?: ReactNode }
 
 /** Textos comunes a todos los diseños (los tests y la accesibilidad dependen de ellos). */
 export const COPY = {

@@ -157,3 +157,19 @@ button.fa-mnode:hover { border-color: var(--ink); }
   .fa-aside { position: static; max-height: none; order: 2; }
   .fa .rp-sheet dl > div { grid-template-columns: 1fr; }
 }
+
+/* Páginas de cuenta */
+.fa a.btn { display: inline-block; text-decoration: none; color: inherit; }
+.fa a.btn:hover { background: var(--ink); color: var(--bg); }
+.fa a.btn-main { color: var(--on-accent); }
+.fa a.fa-title { text-decoration: none; }
+.fa-card { width: min(440px, calc(100% - 32px)); margin: 24px auto; padding: clamp(20px, 4vw, 32px); display: grid; gap: 16px; background: var(--card); border: 2px solid var(--line); border-radius: 18px; }
+.fa-card h2 { color: var(--accent-strong); }
+.fa-card form { display: grid; gap: 14px; }
+.fa-card fieldset { display: flex; flex-wrap: wrap; gap: 8px 20px; border: 0; margin: 0; padding: 0; }
+.fa-card legend { padding: 0 0 6px; font-weight: 700; }
+.fa-field { display: grid; gap: 4px; font-weight: 700; }
+.fa-field input { font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.fa-card a:not(.btn) { color: var(--accent-strong); }
+.fa-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.fa-error { color: var(--accent-strong); font-weight: 700; }
