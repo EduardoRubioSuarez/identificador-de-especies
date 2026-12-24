@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
+import { Licenses } from '../groups/panels'
+import type { GroupsService } from '../groups/service'
 import type { AuthService, Profile, Role, SignUpRole } from './service'
 import type { SessionState } from './useSession'
 
@@ -245,27 +247,36 @@ export function NewPassword({ auth, profile }: { auth: AuthService; profile: Pro
   )
 }
 
-const PANELS: Record<Role, { title: string; text: string }> = {
-  admin: { title: 'Panel de administración', text: 'Aquí se gestionarán cuentas, grupos y contenido.' },
-  profesor: { title: 'Panel de profesor', text: 'Aquí verás tus grupos, códigos y alumnos.' },
-  usuario: { title: 'Mi cuenta', text: 'Aquí verás tus licencias y podrás canjear códigos.' },
+const PANELS: Record<Role, string> = {
+  admin: 'Panel de administración',
+  profesor: 'Panel de profesor',
+  usuario: 'Mi cuenta',
 }
 
-export function Account({ profile, onSignOut }: { profile: Profile; onSignOut: () => Promise<void> }) {
-  const panel = PANELS[profile.role]
+export function Account({
+  profile,
+  groups,
+  onSignOut,
+}: {
+  profile: Profile
+  groups: GroupsService
+  onSignOut: () => Promise<void>
+}) {
   return (
-    <main className="fa-card">
-      <h2>{panel.title}</h2>
-      <p>
-        {profile.fullName} · {profile.email}
-      </p>
-      <p>{panel.text}</p>
-      <Link className="btn btn-main" to="/identificar">
-        Ir al identificador
-      </Link>
-      <button className="btn" onClick={() => void onSignOut()}>
-        Cerrar sesión
-      </button>
+    <main>
+      <section className="fa-card">
+        <h2>{PANELS[profile.role]}</h2>
+        <p>
+          {profile.fullName} · {profile.email}
+        </p>
+        <Link className="btn btn-main" to="/identificar">
+          Ir al identificador
+        </Link>
+        <button className="btn" onClick={() => void onSignOut()}>
+          Cerrar sesión
+        </button>
+      </section>
+      <Licenses groups={groups} role={profile.role} />
     </main>
   )
 }

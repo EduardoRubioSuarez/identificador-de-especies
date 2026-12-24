@@ -173,3 +173,11 @@ button.fa-mnode:hover { border-color: var(--ink); }
 .fa-card a:not(.btn) { color: var(--accent-strong); }
 .fa-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .fa-error { color: var(--accent-strong); font-weight: 700; }
+.fa-card form + p, .fa-card details form { margin-top: 12px; }
+.fa-card ul { display: grid; gap: 8px; padding-left: 18px; }
+.fa-card ul.fa-members { padding: 0; list-style: none; }
+.fa-members li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fa-members small { display: block; }
+.fa-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.fa-code { font-size: 1.25rem; font-weight: 800; letter-spacing: 0.12em; user-select: all; }
+.fa-title-row { width: min(440px, calc(100% - 32px)); margin: 32px auto 0; }

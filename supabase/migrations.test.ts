@@ -47,6 +47,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/0001_cuentas.sql', 'utf-8'))
   await db.exec(readFileSync('supabase/migrations/0002_contenido.sql', 'utf-8'))
   await db.exec(readFileSync('supabase/seed/cangrejos.sql', 'utf-8'))
+  await db.exec(readFileSync('supabase/migrations/0003_grupos.sql', 'utf-8'))
   await db.exec(`
     insert into auth.users values ('${ANA}', 'ana@x.com', '{"full_name":"Ana","role":"admin"}');
     insert into auth.users values ('${BETO}', 'beto@x.com', '{"full_name":"Beto","role":"profesor"}');
@@ -130,5 +131,87 @@ describe('contenido protegido', () => {
 
   it('el admin ve el contenido sin licencia', async () => {
     expect(await as(ANA, 'select id from public.content_versions', session(1))).toHaveLength(1)
+  })
+})
+
+describe('grupos y códigos', () => {
+  const uid = (n: number) => `00000000-0000-0000-0000-0000000002${String(n).padStart(2, '0')}`
+  const sid = (n: number) => `00000000-0000-0000-0000-0000000003${String(n).padStart(2, '0')}`
+  let code = ''
+  let group = 0
+
+  const call = async <T = string>(n: number, sql: string) => (await as<{ r: T }>(uid(n), `select ${sql} as r`, sid(n)))[0].r
+  const redeem = (n: number, c = code) => call(n, `public.redeem_code('${c}')`)
+  const admin = (sql: string) => as<{ r: string }>(ANA, `select ${sql} as r`, session(1))
+  const canRead = async (n: number) =>
+    (await as(uid(n), 'select id from public.content_versions', sid(n))).length > 0
+
+  beforeAll(async () => {
+    for (let n = 0; n <= 12; n++) {
+      await db.exec(`insert into auth.users values ('${uid(n)}', 'u${n}@x.com', '{"full_name":"U${n}"}');
+                     insert into auth.sessions values ('${sid(n)}', '${uid(n)}', now())`)
+    }
+    code = (await admin(`public.admin_create_group('Biología', 'u0@x.com', 5, '{cangrejos}', 'externo')`))[0].r
+    group = (await db.query<{ id: number }>('select id from public.packages')).rows[0].id
+  })
+
+  it('solo el admin crea grupos y nadie lee las tablas directamente', async () => {
+    await expect(call(1, `public.admin_create_group('x', '', 5, '{cangrejos}', 'prueba')`)).rejects.toThrow(/sin_permiso/)
+    await expect(as(uid(1), 'select code from public.packages', sid(1))).rejects.toThrow(/permission denied/)
+  })
+
+  it('el profesor entra sin gastar lugar y los alumnos entran con el código', async () => {
+    expect(await canRead(0)).toBe(true)
+    expect(await canRead(1)).toBe(false)
+    expect(await redeem(1, 'NOEXISTE')).toBe('codigo_invalido')
+    expect(await redeem(0)).toBe('propio')
+    expect(await redeem(1, code.toLowerCase())).toBe('ok')
+    expect(await redeem(1)).toBe('ya_canjeado')
+    expect(await canRead(1)).toBe(true)
+  })
+
+  it('no se superan los lugares', async () => {
+    for (const n of [2, 3, 4, 5]) expect(await redeem(n)).toBe('ok')
+    expect(await redeem(6)).toBe('sin_lugares')
+  })
+
+  it('quitar corta el acceso, no deja volver solo y el tope es lugares + 20 %', async () => {
+    await expect(call(1, `public.set_member(${group}, '${uid(2)}', false)`)).rejects.toThrow(/sin_permiso/)
+    await call(0, `public.set_member(${group}, '${uid(1)}', false)`)
+    expect(await canRead(1)).toBe(false)
+    expect(await redeem(1)).toBe('quitado')
+    expect(await redeem(6)).toBe('ok') // sexta cuenta: 5 lugares + 1
+    await call(0, `public.set_member(${group}, '${uid(2)}', false)`)
+    expect(await redeem(7)).toBe('tope')
+  })
+
+  it('reiniciar cambia el código y quien ya contaba puede volver', async () => {
+    const old = code
+    code = await call(0, `public.reset_members(${group})`)
+    expect(code).not.toBe(old)
+    expect(await canRead(3)).toBe(false)
+    expect(await redeem(3, old)).toBe('codigo_invalido')
+    expect(await redeem(3)).toBe('ok')
+  })
+
+  it('renovar suma 6 meses y reinicia el tope; vencido ya no se canjea', async () => {
+    const before = (await db.query<{ d: Date }>('select expires_at as d from public.packages')).rows[0].d
+    await admin(`public.admin_renew_group(${group})`)
+    const after = (await db.query<{ d: Date }>('select expires_at as d from public.packages')).rows[0].d
+    expect(after.getTime() - before.getTime()).toBeGreaterThan(175 * 86_400_000)
+    expect(await redeem(7)).toBe('ok')
+    await db.exec(`update public.packages set expires_at = now() - interval '1 second'`)
+    expect(await redeem(8)).toBe('vencido')
+    expect(await canRead(3)).toBe(false)
+    expect(await canRead(0)).toBe(false)
+    await expect(admin(`public.admin_renew_group(${group})`)).rejects.toThrow(/grupo_vencido/)
+  })
+
+  it('el panel muestra el importe de referencia y los intentos fallidos se limitan', async () => {
+    const groups = await call<{ amount: number; code: string }[]>(0, 'public.my_groups()')
+    expect(Number(groups[0].amount)).toBe(5 * 70)
+    expect(await call<unknown[]>(1, 'public.my_groups()')).toEqual([])
+    for (let i = 0; i < 10; i++) await redeem(9, 'MAL')
+    expect(await redeem(9, 'MAL')).toBe('demasiados_intentos')
   })
 })

@@ -3,10 +3,25 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
+import type { Group, GroupsService } from '../groups/service'
 import { localData } from '../engine/localData'
 import type { AuthService, Profile, Role } from './service'
 
 const profile = (role: Role): Profile => ({ id: '1', email: 'ana@ejemplo.com', fullName: 'Ana', role })
+
+const fakeGroups = (over: Partial<GroupsService> = {}): GroupsService => ({
+  extensions: vi.fn(async () => [{ id: 'cangrejos', name: 'Cangrejos' }]),
+  myAccess: vi.fn(async () => []),
+  redeem: vi.fn(async () => {}),
+  myGroups: vi.fn(async () => []),
+  setMember: vi.fn(async () => {}),
+  resetMembers: vi.fn(async () => {}),
+  regenerateCode: vi.fn(async () => {}),
+  createGroup: vi.fn(async () => 'ABC123'),
+  updateGroup: vi.fn(async () => {}),
+  renewGroup: vi.fn(async () => {}),
+  ...over,
+})
 
 const fakeAuth = (over: Partial<AuthService> = {}): AuthService => ({
   currentProfile: vi.fn(async () => null),
@@ -18,6 +33,7 @@ const fakeAuth = (over: Partial<AuthService> = {}): AuthService => ({
   updatePassword: vi.fn(async () => {}),
   touchSession: vi.fn(async () => true),
   loadContent: vi.fn(async () => localData),
+  groups: fakeGroups(),
   ...over,
 })
 
@@ -105,5 +121,63 @@ describe('cuentas', () => {
     open('/identificar', auth)
     expect(await screen.findByText(/se abrió en otro dispositivo/)).toBeTruthy()
     await waitFor(() => expect(auth.signOut).toHaveBeenCalled())
+  })
+})
+
+describe('grupos', () => {
+  const group: Group = {
+    id: 1,
+    name: 'Biología',
+    origin: 'externo',
+    seats: 20,
+    code: 'A1B2C3D4E5',
+    expiresAt: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+    teacherEmail: 'ana@ejemplo.com',
+    extensions: ['cangrejos'],
+    members: [{ id: 'u2', name: 'Beto', email: 'beto@ejemplo.com', status: 'activo' }],
+    accountLimit: 24,
+    accountsUsed: 1,
+    groupDiscount: 30,
+    extraDiscount: 20,
+    extraAccounts: 0,
+    amount: 1400,
+  }
+  const openAccount = (role: Role, groups: GroupsService) =>
+    open('/cuenta', fakeAuth({ currentProfile: async () => profile(role), groups }))
+
+  it('el profesor ve su código y puede quitar a un alumno; no ve controles de administrador', async () => {
+    const user = userEvent.setup()
+    const groups = fakeGroups({ myGroups: async () => [group] })
+    openAccount('profesor', groups)
+    expect(await screen.findByText('A1B2C3D4E5')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Quitar' }))
+    expect(groups.setMember).toHaveBeenCalledWith(1, 'u2', false)
+    expect(screen.queryByRole('button', { name: 'Renovar 6 meses' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Crear grupo' })).toBeNull()
+  })
+
+  it('el administrador crea un grupo', async () => {
+    const user = userEvent.setup()
+    const groups = fakeGroups()
+    openAccount('admin', groups)
+    await user.type(await screen.findByLabelText('Nombre del grupo'), 'Prepa 3')
+    await user.type(screen.getByLabelText(/Correo del profesor/), 'profe@ejemplo.com')
+    await user.click(screen.getByLabelText('Cangrejos'))
+    await user.click(screen.getByRole('button', { name: 'Crear grupo' }))
+    expect(groups.createGroup).toHaveBeenCalledWith({
+      name: 'Prepa 3',
+      teacherEmail: 'profe@ejemplo.com',
+      seats: 20,
+      extensions: ['cangrejos'],
+      kind: 'externo',
+    })
+  })
+
+  it('al canjear un código con error se muestra el motivo', async () => {
+    const user = userEvent.setup()
+    openAccount('usuario', fakeGroups({ redeem: async () => Promise.reject(new Error('El código no existe.')) }))
+    await user.type(await screen.findByLabelText('Código de grupo'), 'mal')
+    await user.click(screen.getByRole('button', { name: 'Canjear código' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('El código no existe.')
   })
 })

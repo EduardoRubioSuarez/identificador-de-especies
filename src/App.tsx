@@ -90,6 +90,12 @@ function Shell({ auth, localData }: { auth: AuthService | null; localData?: Data
   }
 
   const keyScreen = () => {
+    if (content.status === 'locked' && auth)
+      return page(
+        <p className="fa-card">
+          {NOTICES.locked} <Link to="/cuenta">Canjea un código</Link>
+        </p>,
+      )
     if (content.status !== 'ready') return notice(NOTICES[content.status])
     return (
       <KeyScreen
@@ -122,7 +128,7 @@ function Shell({ auth, localData }: { auth: AuthService | null; localData?: Data
             <Route
               path="/cuenta"
               element={guarded(
-                session.profile ? page(<Account profile={session.profile} onSignOut={session.signOut} />) : null,
+                session.profile ? page(<Account profile={session.profile} groups={auth.groups} onSignOut={session.signOut} />) : null,
               )}
             />
           </>
