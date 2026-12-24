@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
+import { localData } from '../engine/localData'
 import type { AuthService, Profile, Role } from './service'
 
 const profile = (role: Role): Profile => ({ id: '1', email: 'ana@ejemplo.com', fullName: 'Ana', role })
@@ -16,6 +17,7 @@ const fakeAuth = (over: Partial<AuthService> = {}): AuthService => ({
   sendPasswordReset: vi.fn(async () => {}),
   updatePassword: vi.fn(async () => {}),
   touchSession: vi.fn(async () => true),
+  loadContent: vi.fn(async () => localData),
   ...over,
 })
 
@@ -37,6 +39,12 @@ describe('cuentas', () => {
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
     expect(await screen.findByText('Identifica tu cangrejo')).toBeTruthy()
     expect(auth.signIn).toHaveBeenCalledWith('ana@ejemplo.com', 'secreta123')
+  })
+
+  it('sin licencia no se muestra la clave', async () => {
+    open('/identificar', fakeAuth({ currentProfile: async () => profile('usuario'), loadContent: async () => null }))
+    expect(await screen.findByText(/no tiene una licencia activa/)).toBeTruthy()
+    expect(screen.queryByText('Identifica tu cangrejo')).toBeNull()
   })
 
   it('muestra el error al fallar el inicio de sesión', async () => {

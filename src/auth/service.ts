@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Dataset } from '../engine/engine'
 
 export type Role = 'admin' | 'profesor' | 'usuario'
 /** Lo que se puede elegir al registrarse. */
@@ -16,6 +17,8 @@ export type AuthService = {
   updatePassword(password: string): Promise<void>
   /** false si esta sesión ya fue cerrada (se abrió una cuarta en otro lado). */
   touchSession(): Promise<boolean>
+  /** Datos de la extensión, o null si la cuenta no tiene licencia para verlos. */
+  loadContent(): Promise<Dataset | null>
 }
 
 const MESSAGES: Record<string, string> = {
@@ -69,6 +72,18 @@ export function supabaseAuth(client: SupabaseClient): AuthService {
     },
     async updatePassword(password) {
       check((await client.auth.updateUser({ password })).error)
+    },
+    async loadContent() {
+      // Las políticas de la base solo devuelven filas a quien tiene licencia vigente.
+      const { data, error } = await client
+        .from('content_versions')
+        .select('data')
+        .eq('extension_id', 'cangrejos')
+        .order('version', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      check(error)
+      return (data?.data as Dataset | undefined) ?? null
     },
     async touchSession() {
       const { data, error } = await client.rpc('touch_session')

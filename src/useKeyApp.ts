@@ -1,12 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
-import { createEngine } from './engine/engine'
+import { useNavigate } from 'react-router'
+import type { Engine } from './engine/engine'
 import type { Session } from './engine/types'
-
-export const engine = createEngine()
-
-/** Ruta del sistema de identificación; cualquier otra muestra la pantalla principal. */
-const KEY_PATH = '/identificar'
 
 /** Una decisión ya tomada, con las dos ramas que existían en ese paso. */
 export type Fork =
@@ -20,18 +15,25 @@ export type Fork =
     }
   | { kind: 'enter'; index: number; keyId: string; taxon: string }
 
-/** Estado de la aplicación, independiente del diseño. Lo comparten todos los temas. */
-export function useKeyApp() {
-  const { pathname } = useLocation()
+/** Por dónde va el usuario. Vive fuera de la pantalla de la clave para no perderse al cambiar de página. */
+export type Progress = { started: boolean; session: Session | null }
+export const NO_PROGRESS: Progress = { started: false, session: null }
+
+export function useProgress() {
+  return useState<Progress>(NO_PROGRESS)
+}
+
+/** Estado de la clave, independiente del diseño. */
+export function useKeyApp(engine: Engine, [progress, setProgress]: ReturnType<typeof useProgress>) {
   const navigate = useNavigate()
-  const home = pathname !== KEY_PATH
-  const [started, setStarted] = useState(false)
-  const [session, setSession] = useState<Session>(() => engine.start())
+  const session = progress.session ?? engine.start()
+  const update = (change: (s: Session) => Session) =>
+    setProgress((p) => ({ ...p, session: change(p.session ?? engine.start()) }))
 
   const node = engine.currentNode(session)
   const keyInfo = engine.currentKey(session)
   const result = engine.result(session)
-  const path = useMemo(() => engine.path(session), [session])
+  const path = useMemo(() => engine.path(session), [engine, session])
 
   const forks = useMemo<Fork[]>(
     () =>
@@ -47,20 +49,15 @@ export function useKeyApp() {
           options: stepNode.options.map((o) => ({ label: o.label, text: o.text })),
         }
       }),
-    [session],
+    [engine, session],
   )
 
   return {
     engine,
-    home,
-    openKey: () => navigate(KEY_PATH),
     goHome: () => navigate('/'),
-    started,
-    begin: () => setStarted(true),
-    restart: () => {
-      setSession(engine.reset())
-      setStarted(false)
-    },
+    started: progress.started,
+    begin: () => setProgress((p) => ({ ...p, started: true })),
+    restart: () => setProgress(NO_PROGRESS),
     session,
     node,
     keyInfo,
@@ -69,13 +66,12 @@ export function useKeyApp() {
     forks,
     historyLength: session.history.length,
     canGoBack: session.history.length > 0,
-    choose: (label: string) => setSession((s) => engine.choose(s, label)),
-    back: () => setSession((s) => engine.back(s)),
-    goTo: (index: number) => setSession((s) => engine.goTo(s, index)),
+    choose: (label: string) => update((s) => engine.choose(s, label)),
+    back: () => update((s) => engine.back(s)),
+    goTo: (index: number) => update((s) => engine.goTo(s, index)),
     /** Vuelve a un paso anterior y toma la otra rama. */
-    switchBranch: (index: number, label: string) =>
-      setSession((s) => engine.choose(engine.goTo(s, index), label)),
-    enterKey: () => setSession((s) => engine.enterKey(s)),
+    switchBranch: (index: number, label: string) => update((s) => engine.choose(engine.goTo(s, index), label)),
+    enterKey: () => update((s) => engine.enterKey(s)),
   }
 }
 

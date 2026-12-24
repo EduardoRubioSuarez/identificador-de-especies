@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createEngine } from './engine'
+import { localData } from './localData'
 import type { Session } from './types'
 
-const e = createEngine()
+const e = createEngine(localData)
 
 const run = (s: Session, labels: string[]) => labels.reduce((acc, l) => e.choose(acc, l), s)
 

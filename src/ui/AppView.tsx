@@ -18,26 +18,11 @@ export function AppView({ app, mode, onModeChange, account }: ThemeProps) {
   // Accesibilidad: tras elegir, el foco pasa a la nueva pregunta para que quien usa teclado o lector no lo pierda.
   const stepId = app.node?.id
   useEffect(() => {
-    if (stepId && app.started && !app.home) question.current?.focus()
-  }, [stepId, app.started, app.home])
+    if (stepId && app.started) question.current?.focus()
+  }, [stepId, app.started])
 
   return (
     <div className="fa" data-mode={mode}>
-      {app.home ? (
-        <>
-          <header className="fa-bar fa-bar-end">
-            {account}
-            <ThemeSwitch mode={mode} onChange={onModeChange} />
-          </header>
-          <main className="fa-home">
-            <h1>{COPY.appName}</h1>
-            <button className="btn btn-main big" onClick={app.openKey}>
-              {COPY.identify}
-            </button>
-          </main>
-        </>
-      ) : (
-        <>
       <header className="fa-bar">
         <h1>
           <button className="fa-title" onClick={app.goHome} title="Volver a la pantalla inicial">
@@ -161,9 +146,6 @@ export function AppView({ app, mode, onModeChange, account }: ThemeProps) {
           </aside>
         </div>
       )}
-        </>
-      )}
-
     </div>
   )
 }

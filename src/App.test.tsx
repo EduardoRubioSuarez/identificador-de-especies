@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { localData } from './engine/localData'
 
 // En jsdom no hay animaciones reales y las salidas de AnimatePresence no terminan:
 // en las pruebas se muestra el contenido sin esa transición (en el navegador sí funciona).
@@ -37,7 +38,7 @@ const toggleTheme = (user: User) => user.click(screen.getByRole('switch', { name
 describe('recorrido de la clave', () => {
   it('la pantalla principal lleva al sistema con "Identificar cangrejos"', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App localData={localData} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Identificador de Especies' })).toBeTruthy()
     expect(screen.queryByText('Identifica tu cangrejo')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Identificar cangrejos' }))
@@ -49,7 +50,7 @@ describe('recorrido de la clave', () => {
 
   it('el título del proyecto es un botón que vuelve a la pantalla principal', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App localData={localData} />)
     await start(user)
     await user.click(screen.getByRole('button', { name: 'Identificador de Especies' }))
     expect(screen.getByRole('button', { name: 'Identificar cangrejos' })).toBeTruthy()
@@ -57,7 +58,7 @@ describe('recorrido de la clave', () => {
 
   it('recorre la clave hasta una especie con ficha y vuelve con el árbol', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App localData={localData} />)
     await start(user)
 
     for (const l of ['1b', '2a', '3b', '5b']) await pick(user, l)
@@ -77,7 +78,7 @@ describe('recorrido de la clave', () => {
 
   it('una rama descartada permite cambiar de camino', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App localData={localData} />)
     await start(user)
     await pick(user, '1b')
     await user.click(screen.getByRole('button', { name: 'Cambiar a la rama 1a' }))
@@ -86,7 +87,7 @@ describe('recorrido de la clave', () => {
 
   it('una familia sin clave propia lista sus especies', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App localData={localData} />)
     await start(user)
     for (const l of ['1b', '2b', '6b', '9b', '19a']) await pick(user, l)
     expect(screen.getByText(/Especies registradas en la guía/)).toBeTruthy()
@@ -95,7 +96,7 @@ describe('recorrido de la clave', () => {
 
   it('"Empezar de nuevo" regresa al inicio', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App localData={localData} />)
     await start(user)
     await pick(user, '1a')
     await user.click(screen.getAllByRole('button', { name: 'Empezar de nuevo' })[0])
@@ -106,7 +107,7 @@ describe('recorrido de la clave', () => {
 describe('rutas', () => {
   it('el sistema tiene su propia dirección y el botón Atrás del navegador vuelve al inicio', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App localData={localData} />)
     await user.click(screen.getByRole('button', { name: 'Identificar cangrejos' }))
     expect(window.location.pathname).toBe('/identificar')
     window.history.back()
@@ -115,7 +116,7 @@ describe('rutas', () => {
 
   it('abrir /identificar lleva directo al sistema', () => {
     window.history.pushState({}, '', '/identificar')
-    render(<App />)
+    render(<App localData={localData} />)
     expect(screen.getByText('Identifica tu cangrejo')).toBeTruthy()
   })
 })
@@ -123,7 +124,7 @@ describe('rutas', () => {
 describe('tema claro y oscuro', () => {
   it('el interruptor cambia entre claro y oscuro y recuerda la elección', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App localData={localData} />)
     const sw = () => screen.getByRole('switch', { name: 'Tema oscuro' })
     expect(root().dataset.mode).toBe('light')
     expect(sw().getAttribute('aria-checked')).toBe('false')
@@ -132,7 +133,7 @@ describe('tema claro y oscuro', () => {
     expect(sw().getAttribute('aria-checked')).toBe('true')
     expect(localStorage.getItem('identificador:modo')).toBe('dark')
     cleanup()
-    render(<App />)
+    render(<App localData={localData} />)
     expect(root().dataset.mode).toBe('dark')
     await toggleTheme(user)
     expect(root().dataset.mode).toBe('light')
@@ -140,7 +141,7 @@ describe('tema claro y oscuro', () => {
 
   it('el interruptor también está dentro del sistema y no reinicia el punto de la clave', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App localData={localData} />)
     await start(user)
     await pick(user, '1b')
     await toggleTheme(user)
@@ -160,7 +161,7 @@ describe('criterio de aceptación: identificar 5 especies conocidas usando solo 
   ]
   it.each(species)('%s', async (name, path) => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App localData={localData} />)
     await start(user)
     for (const step of path) {
       if (step === '→') await user.click(screen.getByRole('button', { name: /Continuar con la clave/ }))

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createEngine } from './engine'
+import { localData } from './localData'
 import type { Taxon } from './types'
 
-const e = createEngine()
+const e = createEngine(localData)
 
 const speciesUnder = (name: string): Taxon[] => {
   const t = e.getTaxon(name)

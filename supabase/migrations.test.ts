@@ -13,7 +13,15 @@ const SUPABASE_STUB = `
   create function auth.jwt() returns jsonb language sql stable as
     $$ select coalesce(nullif(current_setting('request.jwt', true), ''), '{}')::jsonb $$;
   create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt() ->> 'sub')::uuid $$;
-  grant usage on schema auth, public to anon, authenticated;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean);
+  create table storage.objects (bucket_id text, name text);
+  create function storage.foldername(name text) returns text[] language sql immutable as
+    $$ select string_to_array(name, '/') $$;
+  alter table storage.objects enable row level security;
+  grant usage on schema auth, public, storage to anon, authenticated;
+  grant select on storage.objects to authenticated;
+  grant execute on all functions in schema storage to authenticated;
   grant execute on all functions in schema auth to anon, authenticated;
 `
 
@@ -37,6 +45,8 @@ beforeAll(async () => {
   db = new PGlite()
   await db.exec(SUPABASE_STUB)
   await db.exec(readFileSync('supabase/migrations/0001_cuentas.sql', 'utf-8'))
+  await db.exec(readFileSync('supabase/migrations/0002_contenido.sql', 'utf-8'))
+  await db.exec(readFileSync('supabase/seed/cangrejos.sql', 'utf-8'))
   await db.exec(`
     insert into auth.users values ('${ANA}', 'ana@x.com', '{"full_name":"Ana","role":"admin"}');
     insert into auth.users values ('${BETO}', 'beto@x.com', '{"full_name":"Beto","role":"profesor"}');
@@ -80,5 +90,45 @@ describe('cuentas en la base de datos', () => {
     const { rows } = await db.query<{ id: string }>('select id from auth.sessions order by id')
     expect(rows.map((r) => r.id)).toEqual([session(1), session(3), session(4)])
     expect(await as(ANA, 'select public.touch_session() as ok', session(2))).toEqual([{ ok: false }])
+  })
+})
+
+describe('contenido protegido', () => {
+  const read = (sessionId: string) =>
+    as<{ data: { keys: unknown[]; taxa: unknown[] } }>(BETO, 'select data from public.content_versions', sessionId)
+  const BETO_SESSION = session(7)
+
+  beforeAll(async () => {
+    await db.exec(`insert into auth.sessions values ('${BETO_SESSION}', '${BETO}', now())`)
+    await db.exec(`insert into storage.objects values ('extensiones', 'cangrejos/a.jpg')`)
+  })
+
+  it('sin licencia no se obtienen datos ni imágenes', async () => {
+    expect(await read(BETO_SESSION)).toEqual([])
+    expect(await as(BETO, 'select name from storage.objects', BETO_SESSION)).toEqual([])
+  })
+
+  it('nadie puede darse una licencia a sí mismo', async () => {
+    await expect(
+      as(BETO, `insert into public.grants (user_id, extension_id, origin, expires_at)
+                values ('${BETO}', 'cangrejos', 'compra', now() + interval '1 year')`, BETO_SESSION),
+    ).rejects.toThrow(/permission denied/)
+  })
+
+  it('con licencia vigente sí, y deja de verlos al vencer o si se cierra la sesión', async () => {
+    await db.exec(`insert into public.grants (user_id, extension_id, origin, expires_at)
+                   values ('${BETO}', 'cangrejos', 'compra', now() + interval '6 months')`)
+    const rows = await read(BETO_SESSION)
+    expect(rows[0].data.keys).toHaveLength(8)
+    expect(await as(BETO, 'select name from storage.objects', BETO_SESSION)).toHaveLength(1)
+
+    expect(await read(session(8))).toEqual([]) // sesión que no existe
+
+    await db.exec(`update public.grants set expires_at = now() - interval '1 second'`)
+    expect(await read(BETO_SESSION)).toEqual([])
+  })
+
+  it('el admin ve el contenido sin licencia', async () => {
+    expect(await as(ANA, 'select id from public.content_versions', session(1))).toHaveLength(1)
   })
 })

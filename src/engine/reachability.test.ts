@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createEngine } from './engine'
+import { localData } from './localData'
 import type { Session } from './types'
 
-const e = createEngine()
+const e = createEngine(localData)
 
 /** Recorre todas las rutas posibles de todas las claves y devuelve cada resultado con el camino que lo alcanza. */
 function explore() {

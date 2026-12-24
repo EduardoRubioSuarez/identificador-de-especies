@@ -1,16 +1,20 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { MotionConfig } from 'motion/react'
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { Account, NewPassword, Recover, SignIn, SignUp } from './auth/pages'
 import { supabaseAuth, type AuthService } from './auth/service'
+import { useContent } from './auth/useContent'
 import { useSession } from './auth/useSession'
+import type { Dataset, Engine } from './engine/engine'
 import { supabase } from './lib/supabase'
-import { useKeyApp } from './useKeyApp'
+import { NO_PROGRESS, useKeyApp, useProgress } from './useKeyApp'
 import { AppView } from './ui/AppView'
+import { Home } from './ui/Home'
 import { PageShell } from './ui/PageShell'
 import type { Mode } from './ui/shared'
 
 const KEY_MODE = 'identificador:modo'
+const KEY_PATH = '/identificar'
 const defaultAuth = supabase ? supabaseAuth(supabase) : null
 
 /** Modo guardado; si no hay, el del sistema. */
@@ -20,11 +24,41 @@ function initialMode(): Mode {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
-function Shell({ auth }: { auth: AuthService | null }) {
-  const app = useKeyApp()
+const NOTICES = {
+  loading: 'Cargando…',
+  locked: 'Tu cuenta no tiene una licencia activa para cangrejos.',
+  error: 'No se pudieron cargar los datos. Revisa tu conexión y recarga.',
+}
+
+type Props = { auth?: AuthService | null; localData?: Dataset }
+
+function KeyScreen({
+  engine,
+  progress,
+  ...view
+}: {
+  engine: Engine
+  progress: ReturnType<typeof useProgress>
+  mode: Mode
+  onModeChange: (mode: Mode) => void
+  account: ReactNode
+}) {
+  const app = useKeyApp(engine, progress)
+  return <AppView app={app} {...view} />
+}
+
+function Shell({ auth, localData }: { auth: AuthService | null; localData?: Dataset }) {
   const session = useSession(auth)
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const progress = useProgress()
   const [mode, setMode] = useState<Mode>(initialMode)
+  const content = useContent(auth, session.profile?.id, pathname === KEY_PATH, localData)
+
+  // Al cambiar de cuenta o cerrar sesión no se hereda el recorrido anterior.
+  const userId = session.profile?.id
+  const [, setProgress] = progress
+  useEffect(() => setProgress(NO_PROGRESS), [userId, setProgress])
 
   const changeMode = (next: Mode) => {
     setMode(next)
@@ -36,29 +70,46 @@ function Shell({ auth }: { auth: AuthService | null }) {
       {session.profile ? 'Mi cuenta' : 'Iniciar sesión'}
     </Link>
   ) : null
-  const view = <AppView app={app} mode={mode} onModeChange={changeMode} account={accountLink} />
   const page = (children: ReactNode) => (
     <PageShell mode={mode} onModeChange={changeMode}>
       {children}
     </PageShell>
   )
+  const notice = (text: string) => page(<p className="fa-card">{text}</p>)
 
   // Sin Supabase configurado solo se trabaja en desarrollo; una versión publicada no se abre sin cuentas.
-  if (!auth && import.meta.env.PROD) return page(<p className="fa-card">El servicio no está configurado.</p>)
+  if (!auth && !localData) return notice('El servicio no está configurado.')
 
   const loading = session.profile === undefined
   /** Páginas que exigen sesión. */
   const guarded = (children: ReactNode) => {
     if (!auth) return children
-    if (loading) return page(<p className="fa-card">Cargando…</p>)
+    if (loading) return notice('Cargando…')
     if (!session.profile) return <Navigate to="/entrar" state={{ from: pathname }} replace />
     return children
   }
 
+  const keyScreen = () => {
+    if (content.status !== 'ready') return notice(NOTICES[content.status])
+    return (
+      <KeyScreen
+        engine={content.engine}
+        progress={progress}
+        mode={mode}
+        onModeChange={changeMode}
+        account={accountLink}
+      />
+    )
+  }
+
+  const home = (
+    <Home mode={mode} onModeChange={changeMode} onIdentify={() => navigate(KEY_PATH)} account={accountLink} />
+  )
+
   return (
     <MotionConfig reducedMotion="user">
       <Routes>
-        <Route path="/identificar" element={guarded(view)} />
+        <Route path={KEY_PATH} element={guarded(session.profile || !auth ? keyScreen() : null)} />
         {auth && (
           <>
             <Route path="/entrar" element={page(loading ? null : <SignIn session={session} />)} />
@@ -76,16 +127,16 @@ function Shell({ auth }: { auth: AuthService | null }) {
             />
           </>
         )}
-        <Route path="*" element={view} />
+        <Route path="*" element={home} />
       </Routes>
     </MotionConfig>
   )
 }
 
-export default function App({ auth = defaultAuth }: { auth?: AuthService | null }) {
+export default function App({ auth = defaultAuth, localData }: Props) {
   return (
     <BrowserRouter>
-      <Shell auth={auth} />
+      <Shell auth={auth} localData={localData} />
     </BrowserRouter>
   )
 }

@@ -1,5 +1,3 @@
-import keysData from '../../data/keys.json'
-import taxaData from '../../data/taxa.json'
 import type {
   HistoryEntry, Key, KeyNode, KeyOption, Position, Session, Taxon,
 } from './types'
@@ -10,9 +8,7 @@ export type Dataset = { keys: Key[]; taxa: Taxon[] }
 
 export type Engine = ReturnType<typeof createEngine>
 
-export function createEngine(
-  data: Dataset = { keys: keysData as unknown as Key[], taxa: taxaData as unknown as Taxon[] },
-) {
+export function createEngine(data: Dataset) {
   const keyById = new Map(data.keys.map((k) => [k.id, k]))
   const nodeIndex = new Map<string, Map<number, KeyNode>>()
   for (const k of data.keys) nodeIndex.set(k.id, new Map(k.nodes.map((n) => [n.step, n])))
