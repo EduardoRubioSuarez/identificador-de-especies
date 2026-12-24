@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Dataset } from '../engine/engine'
+import { supabaseAdmin, type AdminService } from '../admin/service'
 import { supabaseGroups, type GroupsService } from '../groups/service'
 
 export type Role = 'admin' | 'profesor' | 'usuario'
@@ -21,6 +22,7 @@ export type AuthService = {
   /** Datos de la extensión, o null si la cuenta no tiene licencia para verlos. */
   loadContent(): Promise<Dataset | null>
   groups: GroupsService
+  admin: AdminService
 }
 
 const MESSAGES: Record<string, string> = {
@@ -54,6 +56,7 @@ export function supabaseAuth(client: SupabaseClient): AuthService {
 
   return {
     groups: supabaseGroups(client),
+    admin: supabaseAdmin(client),
     currentProfile,
     async signIn(email, password) {
       check((await client.auth.signInWithPassword({ email, password })).error)

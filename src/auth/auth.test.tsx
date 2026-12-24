@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AdminService } from '../admin/service'
 import App from '../App'
 import type { Group, GroupsService } from '../groups/service'
 import { localData } from '../engine/localData'
@@ -23,6 +24,19 @@ const fakeGroups = (over: Partial<GroupsService> = {}): GroupsService => ({
   ...over,
 })
 
+const fakeAdmin = (over: Partial<AdminService> = {}): AdminService => ({
+  accounts: vi.fn(async () => []),
+  setRole: vi.fn(async () => {}),
+  grant: vi.fn(async () => {}),
+  revokeGrant: vi.fn(async () => {}),
+  content: vi.fn(async () => localData),
+  publish: vi.fn(async () => 2),
+  versions: vi.fn(async () => []),
+  restore: vi.fn(async () => 3),
+  log: vi.fn(async () => []),
+  ...over,
+})
+
 const fakeAuth = (over: Partial<AuthService> = {}): AuthService => ({
   currentProfile: vi.fn(async () => null),
   signIn: vi.fn(async () => profile('usuario')),
@@ -34,6 +48,7 @@ const fakeAuth = (over: Partial<AuthService> = {}): AuthService => ({
   touchSession: vi.fn(async () => true),
   loadContent: vi.fn(async () => localData),
   groups: fakeGroups(),
+  admin: fakeAdmin(),
   ...over,
 })
 
@@ -179,5 +194,39 @@ describe('grupos', () => {
     await user.type(await screen.findByLabelText('Código de grupo'), 'mal')
     await user.click(screen.getByRole('button', { name: 'Canjear código' }))
     expect((await screen.findByRole('alert')).textContent).toBe('El código no existe.')
+  })
+})
+
+describe('administración', () => {
+  const openAdmin = (admin: AdminService) =>
+    open('/cuenta', fakeAuth({ currentProfile: async () => profile('admin'), admin }))
+  const file = (content: unknown) => {
+    const text = JSON.stringify(content)
+    // jsdom no implementa File.text(); los navegadores sí.
+    return Object.assign(new File([text], 'c.json', { type: 'application/json' }), { text: async () => text })
+  }
+
+  it('solo publica un archivo que pasa la revisión', async () => {
+    const user = userEvent.setup()
+    const admin = fakeAdmin()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    openAdmin(admin)
+    const input = await screen.findByLabelText('Publicar archivo corregido')
+    await screen.findByRole('option', { name: 'Cangrejos' })
+
+    await user.upload(input, file({ keys: [], taxa: [] }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/clave inicial/)
+    expect(admin.publish).not.toHaveBeenCalled()
+
+    await user.upload(input, file(localData))
+    expect(await screen.findByText('Versión 2 publicada.')).toBeTruthy()
+    expect(admin.publish).toHaveBeenCalledWith('cangrejos', expect.objectContaining({ keys: expect.any(Array) }))
+    vi.restoreAllMocks()
+  })
+
+  it('un profesor no ve las herramientas de administración', async () => {
+    open('/cuenta', fakeAuth({ currentProfile: async () => profile('profesor') }))
+    await screen.findByText('Mis licencias')
+    expect(screen.queryByText('Cuentas y licencias')).toBeNull()
   })
 })

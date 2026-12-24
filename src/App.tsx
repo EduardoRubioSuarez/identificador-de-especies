@@ -128,7 +128,7 @@ function Shell({ auth, localData }: { auth: AuthService | null; localData?: Data
             <Route
               path="/cuenta"
               element={guarded(
-                session.profile ? page(<Account profile={session.profile} groups={auth.groups} onSignOut={session.signOut} />) : null,
+                session.profile ? page(<Account profile={session.profile} groups={auth.groups} admin={auth.admin} onSignOut={session.signOut} />) : null,
               )}
             />
           </>

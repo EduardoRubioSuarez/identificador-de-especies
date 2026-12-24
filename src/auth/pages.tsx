@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
+import { AdminPanel } from '../admin/AdminPanel'
+import type { AdminService } from '../admin/service'
 import { Licenses } from '../groups/panels'
 import type { GroupsService } from '../groups/service'
 import type { AuthService, Profile, Role, SignUpRole } from './service'
@@ -256,10 +258,12 @@ const PANELS: Record<Role, string> = {
 export function Account({
   profile,
   groups,
+  admin,
   onSignOut,
 }: {
   profile: Profile
   groups: GroupsService
+  admin: AdminService
   onSignOut: () => Promise<void>
 }) {
   return (
@@ -277,6 +281,7 @@ export function Account({
         </button>
       </section>
       <Licenses groups={groups} role={profile.role} />
+      {profile.role === 'admin' && <AdminPanel admin={admin} extensions={groups.extensions} />}
     </main>
   )
 }

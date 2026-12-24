@@ -48,6 +48,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/0002_contenido.sql', 'utf-8'))
   await db.exec(readFileSync('supabase/seed/cangrejos.sql', 'utf-8'))
   await db.exec(readFileSync('supabase/migrations/0003_grupos.sql', 'utf-8'))
+  await db.exec(readFileSync('supabase/migrations/0004_administracion.sql', 'utf-8'))
   await db.exec(`
     insert into auth.users values ('${ANA}', 'ana@x.com', '{"full_name":"Ana","role":"admin"}');
     insert into auth.users values ('${BETO}', 'beto@x.com', '{"full_name":"Beto","role":"profesor"}');
@@ -213,5 +214,50 @@ describe('grupos y códigos', () => {
     expect(await call<unknown[]>(1, 'public.my_groups()')).toEqual([])
     for (let i = 0; i < 10; i++) await redeem(9, 'MAL')
     expect(await redeem(9, 'MAL')).toBe('demasiados_intentos')
+  })
+})
+
+describe('administración en la base de datos', () => {
+  const run = <T = unknown>(user: string, sql: string, sid: string) => as<{ r: T }>(user, `select ${sql} as r`, sid)
+  const admin = async <T = unknown>(sql: string) => (await run<T>(ANA, sql, session(1)))[0].r
+
+  it('nadie más que el admin usa estas funciones', async () => {
+    for (const sql of [
+      `public.admin_accounts('')`,
+      `public.admin_set_role('${BETO}', 'admin')`,
+      `public.admin_grant('${BETO}', 'cangrejos')`,
+      `public.admin_publish('cangrejos', '{"keys":[],"taxa":[]}')`,
+      `public.admin_restore('cangrejos', 1)`,
+      'public.admin_log()',
+    ])
+      await expect(run(BETO, sql, session(7))).rejects.toThrow(/sin_permiso/)
+  })
+
+  it('da licencias de 6 meses que se acumulan y se pueden quitar', async () => {
+    await db.exec('delete from public.grants')
+    await admin(`public.admin_grant('${BETO}', 'cangrejos')`)
+    await admin(`public.admin_grant('${BETO}', 'cangrejos')`)
+    const [beto] = await admin<{ grants: { id: number; expires_at: string }[] }[]>(`public.admin_accounts('beto')`)
+    expect(beto.grants).toHaveLength(2)
+    const days = (new Date(beto.grants[1].expires_at).getTime() - Date.now()) / 86_400_000
+    expect(days).toBeGreaterThan(355)
+    for (const g of beto.grants) await admin(`public.admin_revoke_grant(${g.id})`)
+    expect((await admin<{ grants: unknown[] }[]>(`public.admin_accounts('beto')`))[0].grants).toEqual([])
+  })
+
+  it('publicar crea versiones y restaurar no borra ninguna', async () => {
+    await expect(admin(`public.admin_publish('cangrejos', '{"keys":1}')`)).rejects.toThrow(/contenido_invalido/)
+    expect(await admin(`public.admin_publish('cangrejos', '{"keys":[],"taxa":[]}')`)).toBe(2)
+    expect(await admin(`public.admin_restore('cangrejos', 1)`)).toBe(3)
+    const { rows } = await db.query<{ n: number }>(
+      "select jsonb_array_length(data -> 'keys') as n from public.content_versions where version = 3",
+    )
+    expect(rows[0].n).toBe(8)
+  })
+
+  it('el admin no puede quitarse su propio rol y todo queda en la bitácora', async () => {
+    await expect(admin(`public.admin_set_role('${ANA}', 'usuario')`)).rejects.toThrow(/cuenta_propia/)
+    const log = await admin<{ action: string }[]>('public.admin_log()')
+    expect(log.map((l) => l.action)).toEqual(expect.arrayContaining(['publicar', 'dar_licencia', 'crear_grupo']))
   })
 })

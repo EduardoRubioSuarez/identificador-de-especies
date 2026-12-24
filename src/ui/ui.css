@@ -181,3 +181,7 @@ button.fa-mnode:hover { border-color: var(--ink); }
 .fa-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .fa-code { font-size: 1.25rem; font-weight: 800; letter-spacing: 0.12em; user-select: all; }
 .fa-title-row { width: min(440px, calc(100% - 32px)); margin: 32px auto 0; }
+.fa-card summary { cursor: pointer; font-weight: 800; font-size: 1.1rem; }
+.fa-card[open] summary { margin-bottom: 12px; }
+.fa-card[open] > * + * { margin-top: 12px; }
+.fa-card select { font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; }

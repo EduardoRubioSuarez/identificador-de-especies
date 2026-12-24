@@ -1,6 +1,6 @@
 # Plan de desarrollo v2: plataforma con cuentas y licencias
 
-Fecha: 23 de diciembre de 2026. Estado: reglas definidas; fases 1 a 4 en curso.
+Fecha: 23 de diciembre de 2026. Estado: reglas definidas; fases 1 a 5 en curso.
 Continúa a `PLAN_DE_DESARROLLO.md` (v1, clave de cangrejos de uso local).
 
 ## 1. Objetivo
@@ -280,6 +280,8 @@ Cada fase termina con algo que se puede probar.
 **Avance de la fase 3:** datos fuera de la aplicación publicada, tablas de extensiones, versiones y licencias con sus permisos, depósito privado de imágenes (`supabase/migrations/0002_contenido.sql`, `supabase/seed/cangrejos.sql`), con pruebas. Falta ejecutarlo en Supabase y mostrar en la aplicación las imágenes guardadas en el servidor (cuando existan).
 
 **Avance de la fase 4:** programados grupos con código, canje, fecha única, quitar y restaurar alumnos, reiniciar lista, tope de reemplazos, panel del profesor, y creación, ajuste y renovación de grupos por el administrador (`supabase/migrations/0003_grupos.sql`, `src/groups/`), con pruebas. El acceso de los integrantes se calcula a partir del grupo, sin copiar fechas. Falta ejecutarlo en Supabase y probarlo.
+
+**Avance de la fase 5:** cuentas, licencias a mano, publicar y restaurar contenido con validación, y bitácora (`supabase/migrations/0004_administracion.sql`, `src/admin/`). Las migraciones 0001 a 0003 se probaron contra Supabase de desarrollo (`scripts/prueba_real.mjs`); falta ejecutar la 0004.
 
 Orden: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. La fase 9 puede empezar (preparar datos) en cualquier momento después de la 3.
 
